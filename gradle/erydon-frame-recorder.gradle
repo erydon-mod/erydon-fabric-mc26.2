@@ -1,0 +1,55 @@
+// Opt-in companion only. None of its classes/resources enter the ERYDON production source set.
+def recorderVersion = new groovy.json.JsonSlurper().parse(file('src/frameRecorder/resources/fabric.mod.json')).version
+sourceSets {
+    frameRecorder {
+        compileClasspath += sourceSets.main.compileClasspath
+        runtimeClasspath += compileClasspath
+    }
+    frameRecorderTest {
+        compileClasspath += sourceSets.frameRecorder.output + sourceSets.frameRecorder.compileClasspath + configurations.testCompileClasspath + configurations.testRuntimeClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+}
+
+configurations.frameRecorderAnnotationProcessor.extendsFrom(configurations.annotationProcessor)
+// An explicit Mixin source set disables Loom's automatic registrations. Preserve
+// its default mappings for every other source set before adding our custom refmap.
+sourceSets.each { sourceSet ->
+    if (sourceSet.name == 'frameRecorder') {
+        loom.mixin.add(sourceSet, 'erydon-frame-recorder.refmap.json')
+    } else if (sourceSet.name == 'main') {
+        loom.mixin.add(sourceSet)
+    } else {
+        loom.mixin.add(sourceSet, sourceSet.name + '-' + loom.mixin.defaultRefmapName.get())
+    }
+}
+
+tasks.register('frameRecorderTest', Test) {
+    group = 'verification'
+    testClassesDirs = sourceSets.frameRecorderTest.output.classesDirs
+    classpath = sourceSets.frameRecorderTest.runtimeClasspath
+    useJUnitPlatform()
+    maxParallelForks = 1
+}
+
+tasks.register('frameRecorderJar', Jar) {
+    group = 'build'
+    description = 'Builds the optional standalone frame recorder in named development mappings.'
+    from sourceSets.frameRecorder.output
+    from('LICENSE-CODE.md')
+    archiveBaseName = 'erydon-frame-recorder-fabric-mc26.2-compat2'
+    archiveVersion = recorderVersion
+    archiveClassifier = ''
+    destinationDirectory = layout.buildDirectory.dir('frame-recorder')
+}
+
+tasks.register('verifyFrameRecorderIsolation') {
+    group = 'verification'
+    doLast {
+        assert !sourceSets.main.allSource.srcDirs.any { it.toPath().startsWith(file('src/frameRecorder').toPath()) }
+        assert sourceSets.main.output.files.intersect(sourceSets.frameRecorder.output.files).empty
+        assert !file('src/main/resources/fabric.mod.json').text.contains('erydon_frame_recorder')
+        assert !file('src/main/resources/erydon.mixins.json').text.contains('recorder')
+        logger.lifecycle('PASS: optional recorder source/output/mixins are excluded from the production mod')
+    }
+}
