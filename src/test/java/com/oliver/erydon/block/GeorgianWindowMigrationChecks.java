@@ -91,8 +91,12 @@ public final class GeorgianWindowMigrationChecks {
         for (var tag : palette) {
             var legacy = new CompoundTag();
             if (tag instanceof CompoundTag entry) {
-                legacy.putString("id", entry.getString("Name").orElseThrow());
-                legacy.put("properties", entry.getCompound("Properties").orElseThrow());
+                String name = entry.getString("Name").orElseThrow();
+                legacy.putString("id", name);
+                // Air has no state properties. Every window must still carry its layout.
+                if (!"minecraft:air".equals(name)) {
+                    legacy.put("properties", entry.getCompound("Properties").orElseThrow());
+                }
             } else {
                 legacy.putString("id", tag.asString().orElseThrow());
             }
