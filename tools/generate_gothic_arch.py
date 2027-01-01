@@ -325,6 +325,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.shapes.Shapes;
 
 public class ArchGothicBlock extends ArchModernBlock {{
+    @Override protected com.mojang.serialization.MapCodec<? extends ArchGothicBlock> codec() {{
+        return simpleCodec(ArchGothicBlock::new);
+    }}
+
 
     private static final VoxelShape SHAPE_EMPTY = Shapes.empty();
     private static final VoxelShape SHAPE_CORNER_SMALL = makeCornerSmallShape();
